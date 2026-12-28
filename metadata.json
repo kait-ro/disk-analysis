@@ -1,0 +1,6 @@
+{
+  "name": "Disk X-Ray",
+  "description": "Universal, strictly read-only Linux disk forensics dashboard with modular Express and zero-dependency Python 3 backends.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

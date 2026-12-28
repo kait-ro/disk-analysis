@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", "Fira Code", Menlo, Consolas, monospace;
+
+  --color-canvas: #09090b;
+  --color-surface: #111114;
+  --color-elevated: #18181d;
+  --color-line: #26262e;
+  --color-ink: #e8e8ee;
+  --color-ink-muted: #9393a2;
+  --color-accent: #d71921;
+  --color-accent-hover: #b8151c;
+  --color-warn: #d97706;
+  --color-ok: #22c55e;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #09090b;
+    color: #e8e8ee;
+    font-family: var(--font-sans);
+    letter-spacing: 0.005em;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2b2b35 #0e0e12;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-track {
+    background: #0e0e12;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: #2b2b35;
+    border-radius: 4px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #3f3f4c;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #d71921;
+    outline-offset: 1px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
