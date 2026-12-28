@@ -17,15 +17,15 @@ export function AgeHistogram({ buckets, baseUnit, mode = 'bytes', onModeChange }
     <div className="rounded-lg border border-[#26262e] bg-[#111114] p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-white">Age distribution</h3>
-          <p className="text-xs text-[#808090]">Grouped by max(mtime, ctime) across all scanned files</p>
+          <h3 className="text-[22px] font-semibold text-white">Age distribution</h3>
+          <p className="text-[20px] text-[#808090]">Grouped by max(mtime, ctime) across all scanned files</p>
         </div>
         {onModeChange && (
           <div className="flex items-center gap-1 rounded-md border border-[#26262e] bg-[#18181d] p-0.5">
             <button
               type="button"
               onClick={() => onModeChange('bytes')}
-              className={`rounded px-2.5 py-1 text-xs transition-colors whitespace-nowrap ${
+              className={`rounded px-3 py-1.5 text-[20px] transition-colors whitespace-nowrap ${
                 mode === 'bytes' ? 'bg-[#282832] font-medium text-white' : 'text-[#808090] hover:text-white'
               }`}
             >
@@ -34,7 +34,7 @@ export function AgeHistogram({ buckets, baseUnit, mode = 'bytes', onModeChange }
             <button
               type="button"
               onClick={() => onModeChange('files')}
-              className={`rounded px-2.5 py-1 text-xs transition-colors whitespace-nowrap ${
+              className={`rounded px-3 py-1.5 text-[20px] transition-colors whitespace-nowrap ${
                 mode === 'files' ? 'bg-[#282832] font-medium text-white' : 'text-[#808090] hover:text-white'
               }`}
             >
@@ -60,12 +60,12 @@ export function AgeHistogram({ buckets, baseUnit, mode = 'bytes', onModeChange }
                   style={{ height: `${heightPct.toFixed(1)}%` }}
                 />
               </div>
-              <div className="mt-2 font-mono text-xs font-medium text-[#e8e8ee]">{bucket.label}</div>
-              <div className="font-mono text-[11px] tabular-nums text-[#a0a0b0]">
+              <div className="mt-2 font-mono text-[20px] font-medium text-[#e8e8ee]">{bucket.label}</div>
+              <div className="font-mono text-[20px] tabular-nums text-[#a0a0b0]">
                 {mode === 'bytes' ? formatBytes(bucket.alloc, baseUnit) : `${bucket.files.toLocaleString()} files`}
               </div>
-              <div className="font-mono text-[10px] tabular-nums text-[#6d6d7b]">
-                {sharePct.toFixed(1)}% share
+              <div className="font-mono text-[20px] tabular-nums text-[#6d6d7b]">
+                {sharePct.toFixed(1)}%
               </div>
             </div>
           );

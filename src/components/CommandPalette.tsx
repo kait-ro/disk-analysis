@@ -113,14 +113,14 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-20"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-16"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-xl overflow-hidden rounded-lg border border-[#26262e] bg-[#111114]">
-        <div className="flex items-center gap-3 border-b border-[#26262e] px-4 py-3">
-          <Search className="h-4 w-4 text-[#808090]" />
+      <div className="w-full max-w-2xl overflow-hidden rounded-lg border border-[#26262e] bg-[#111114]">
+        <div className="flex items-center gap-3 border-b border-[#26262e] px-4 py-3.5">
+          <Search className="h-5 w-5 shrink-0 text-[#808090]" />
           <input
             ref={inputRef}
             value={query}
@@ -140,13 +140,13 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            placeholder="Jump to view, mount, discovered path, or enter /path..."
-            className="w-full bg-transparent text-sm text-white placeholder-[#6d6d7b] focus:outline-none"
+            placeholder="Jump to view, mount, path, or enter /path..."
+            className="w-full bg-transparent text-[20px] text-white placeholder-[#6d6d7b] focus:outline-none"
           />
         </div>
         <div className="max-h-96 overflow-y-auto py-1">
           {filtered.length === 0 ? (
-            <div className="px-4 py-8 text-center text-xs text-[#70707f]">No matching commands or paths.</div>
+            <div className="px-4 py-8 text-center text-[20px] text-[#70707f]">No matching commands or paths.</div>
           ) : (
             filtered.map((item, idx) => (
               <button
@@ -157,17 +157,17 @@ export function CommandPalette({
                   item.run();
                   onClose();
                 }}
-                className={`flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left text-xs transition-colors ${
+                className={`flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left text-[20px] transition-colors ${
                   idx === selectedIdx ? 'bg-[#d71921]/15 text-white' : 'text-[#c0c0ce] hover:bg-[#18181d]'
                 }`}
               >
                 <div className="min-w-0">
                   <div className="truncate font-medium">{item.label}</div>
-                  <div className="text-[11px] text-[#70707f]">{item.group}</div>
+                  <div className="text-[20px] text-[#70707f]">{item.group}</div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-[#808090]">
+                <div className="flex shrink-0 items-center gap-2 font-mono text-[20px] text-[#808090]">
                   <span>{item.meta}</span>
-                  <ArrowRight className="h-3 w-3" />
+                  <ArrowRight className="h-4 w-4" />
                 </div>
               </button>
             ))

@@ -6,6 +6,7 @@ import { formatAge, formatBytes, formatCsvCell } from '../shared/treemap';
 
 interface InspectorViewProps {
   data: ScanPayload;
+  rawRootPath: string;
   baseUnit: 1024 | 1000;
   redactActive: boolean;
   onInspectFile: (file: FileEntry) => void;
@@ -15,6 +16,7 @@ interface InspectorViewProps {
 
 export function InspectorView({
   data,
+  rawRootPath,
   baseUnit,
   redactActive,
   onInspectFile,
@@ -41,7 +43,7 @@ export function InspectorView({
       try {
         const res = await api.querySubtree(
           {
-            path: data.root_path,
+            path: rawRootPath || undefined,
             q: query.trim() || undefined,
             regex: useRegex,
             ext: extFilter || undefined,
@@ -68,7 +70,7 @@ export function InspectorView({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [data.root_path, query, useRegex, extFilter, minMiB, sparseOnly, hiddenOnly, hardlinkOnly, redactActive]);
+  }, [rawRootPath, query, useRegex, extFilter, minMiB, sparseOnly, hiddenOnly, hardlinkOnly, redactActive]);
 
   const exportCsv = () => {
     const headers = ['path', 'allocated_bytes', 'apparent_bytes', 'sparse_delta', 'ext', 'owner', 'group', 'mode_octal', 'nlink', 'mtime'];
@@ -118,26 +120,26 @@ export function InspectorView({
       <div className="rounded-lg border border-[#26262e] bg-[#111114] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-white">Flat file & subtree inspector</h2>
-            <p className="text-xs text-[#808090]">
-              Objective metadata across indexed descendants — filter by pattern, extension, ownership, or storage traits
+            <h2 className="text-[22px] font-semibold text-white">Flat file & subtree inspector</h2>
+            <p className="text-[20px] text-[#808090]">
+              Filter indexed descendants by pattern, extension, ownership, or storage traits
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={exportCsv}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
+              className="inline-flex h-11 items-center gap-2 rounded-md border border-[#26262e] bg-[#18181d] px-3.5 text-[20px] text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-4 w-4" />
               <span>Export CSV</span>
             </button>
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
+              className="inline-flex h-11 items-center gap-2 rounded-md border border-[#26262e] bg-[#18181d] px-3.5 text-[20px] text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-4 w-4" />
               <span>Export JSON</span>
             </button>
           </div>
@@ -148,13 +150,13 @@ export function InspectorView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={useRegex ? 'Regex pattern (e.g. \\.(log|tmp)$)' : 'Search path or filename...'}
-            className="h-8 min-w-[240px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-xs text-white placeholder-[#6d6d7b]"
+            placeholder={useRegex ? 'Regex (e.g. \\.(log|tmp)$)' : 'Search path or filename...'}
+            className="h-11 min-w-[240px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-[20px] text-white placeholder-[#6d6d7b]"
           />
           <select
             value={extFilter}
             onChange={(e) => setExtFilter(e.target.value)}
-            className="h-8 rounded-md border border-[#26262e] bg-[#18181d] px-2.5 font-mono text-xs text-[#e8e8ee]"
+            className="h-11 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-[20px] text-[#e8e8ee]"
             aria-label="Filter by extension"
           >
             <option value="">All extensions</option>
@@ -167,7 +169,7 @@ export function InspectorView({
           <select
             value={minMiB}
             onChange={(e) => setMinMiB(Number(e.target.value))}
-            className="h-8 rounded-md border border-[#26262e] bg-[#18181d] px-2.5 text-xs text-[#e8e8ee]"
+            className="h-11 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-[20px] text-[#e8e8ee]"
             aria-label="Minimum size"
           >
             <option value={0}>Any size</option>
@@ -179,12 +181,12 @@ export function InspectorView({
           </select>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[20px]">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setUseRegex((v) => !v)}
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              className={`rounded-md border px-3 py-1.5 text-[20px] transition-colors ${
                 useRegex ? 'border-[#d71921] bg-[#d71921]/14 text-white' : 'border-[#26262e] bg-[#18181d] text-[#9393a2]'
               }`}
             >
@@ -193,46 +195,46 @@ export function InspectorView({
             <button
               type="button"
               onClick={() => setSparseOnly((v) => !v)}
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              className={`rounded-md border px-3 py-1.5 text-[20px] transition-colors ${
                 sparseOnly ? 'border-[#d71921] bg-[#d71921]/14 text-white' : 'border-[#26262e] bg-[#18181d] text-[#9393a2]'
               }`}
             >
-              Sparse only
+              Sparse
             </button>
             <button
               type="button"
               onClick={() => setHiddenOnly((v) => !v)}
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              className={`rounded-md border px-3 py-1.5 text-[20px] transition-colors ${
                 hiddenOnly ? 'border-[#d71921] bg-[#d71921]/14 text-white' : 'border-[#26262e] bg-[#18181d] text-[#9393a2]'
               }`}
             >
-              Hidden dotfiles
+              Hidden
             </button>
             <button
               type="button"
               onClick={() => setHardlinkOnly((v) => !v)}
-              className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              className={`rounded-md border px-3 py-1.5 text-[20px] transition-colors ${
                 hardlinkOnly ? 'border-[#d71921] bg-[#d71921]/14 text-white' : 'border-[#26262e] bg-[#18181d] text-[#9393a2]'
               }`}
             >
               Hardlinked
             </button>
           </div>
-          <div className="font-mono text-[11px] tabular-nums text-[#808090]">
+          <div className="font-mono text-[20px] tabular-nums text-[#808090]">
             {loading ? 'Filtering...' : `${totalMatched.toLocaleString()} matched (showing ${items.length})`}
           </div>
         </div>
 
         {queryError && (
-          <div className="mt-2 rounded-md border border-[#d97706]/50 bg-[#d97706]/10 px-3 py-2 text-xs text-[#f59e0b]">
+          <div className="mt-2 rounded-md border border-[#d97706]/50 bg-[#d97706]/10 px-3 py-2 text-[20px] text-[#f59e0b]">
             {queryError}
           </div>
         )}
 
         <div className="mt-3 overflow-x-auto">
-          <table className="w-full font-mono text-xs tabular-nums">
+          <table className="w-full font-mono text-[20px] tabular-nums">
             <thead>
-              <tr className="border-b border-[#26262e] text-left text-[11px] text-[#808090]">
+              <tr className="border-b border-[#26262e] text-left text-[#808090]">
                 <th className="py-2 pr-3 font-medium">Path</th>
                 <th className="px-2 py-2 text-right font-medium">Allocated</th>
                 <th className="px-2 py-2 text-right font-medium">Apparent</th>
@@ -254,8 +256,8 @@ export function InspectorView({
                 items.map((f) => {
                   const sparse = (f.sparse_delta ?? 0) > 65536;
                   return (
-                    <tr key={f.path} className="h-9 hover:bg-[#17171d]">
-                      <td className="max-w-[440px] truncate py-1.5 pr-3" title={f.path}>
+                    <tr key={f.path} className="hover:bg-[#17171d]">
+                      <td className="max-w-[400px] truncate py-2.5 pr-3" title={f.path}>
                         <button
                           type="button"
                           onClick={() => onInspectFile(f)}
@@ -264,32 +266,32 @@ export function InspectorView({
                           {f.path}
                         </button>
                       </td>
-                      <td className="px-2 py-1.5 text-right text-white whitespace-nowrap">
+                      <td className="px-2 py-2.5 text-right text-white whitespace-nowrap">
                         {formatBytes(f.alloc, baseUnit)}
                       </td>
-                      <td className={`px-2 py-1.5 text-right whitespace-nowrap ${sparse ? 'text-[#d97706]' : 'text-[#808090]'}`}>
+                      <td className={`px-2 py-2.5 text-right whitespace-nowrap ${sparse ? 'text-[#d97706]' : 'text-[#808090]'}`}>
                         {formatBytes(f.app, baseUnit)}
                       </td>
-                      <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">
+                      <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">
                         {f.mode_octal ?? '—'}
                       </td>
-                      <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">
+                      <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">
                         {f.owner ?? '—'}
                       </td>
-                      <td className="px-2 py-1.5 text-right text-[#70707f] whitespace-nowrap">
+                      <td className="px-2 py-2.5 text-right text-[#70707f] whitespace-nowrap">
                         {f.nlink ?? 1}
                       </td>
-                      <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">
+                      <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">
                         {formatAge(f.mtime)}
                       </td>
-                      <td className="py-1.5 pl-2 text-right whitespace-nowrap">
+                      <td className="py-2.5 pl-2 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onInspectFile(f)}
-                          className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#26262e] bg-[#18181d] text-[#9393a2] hover:border-[#d71921] hover:text-white"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded border border-[#26262e] bg-[#18181d] text-[#9393a2] hover:border-[#d71921] hover:text-white"
                           aria-label={`Inspect ${f.name}`}
                         >
-                          <Info className="h-3.5 w-3.5" />
+                          <Info className="h-5 w-5" />
                         </button>
                       </td>
                     </tr>

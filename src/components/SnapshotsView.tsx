@@ -75,15 +75,15 @@ export function SnapshotsView({
       <div className="rounded-lg border border-[#26262e] bg-[#111114] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-white">Snapshots & byte delta comparison</h2>
-            <p className="text-xs text-[#808090]">
-              Save immutable metadata snapshots over time to pinpoint exact directory growth or reclaimed space
+            <h2 className="text-[22px] font-semibold text-white">Snapshots & byte delta comparison</h2>
+            <p className="text-[20px] text-[#808090]">
+              Save immutable metadata snapshots over time to pinpoint directory growth or reclaimed space
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenSaveModal}
-            className="h-8 rounded-md bg-[#d71921] px-3.5 text-xs font-semibold text-white hover:bg-[#b8151c] whitespace-nowrap"
+            className="h-11 rounded-md bg-[#d71921] px-4 text-[20px] font-semibold text-white hover:bg-[#b8151c] whitespace-nowrap"
           >
             Save snapshot
           </button>
@@ -93,7 +93,7 @@ export function SnapshotsView({
           <select
             value={snapA}
             onChange={(e) => setSnapA(e.target.value)}
-            className="h-8 min-w-[220px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-2.5 font-mono text-xs text-[#e8e8ee]"
+            className="h-11 min-w-[220px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-[20px] text-[#e8e8ee]"
             aria-label="Baseline snapshot"
           >
             {snapshots.length === 0 ? (
@@ -106,11 +106,11 @@ export function SnapshotsView({
               ))
             )}
           </select>
-          <span className="font-mono text-xs text-[#70707f]">→</span>
+          <span className="font-mono text-[20px] text-[#70707f]">→</span>
           <select
             value={snapB}
             onChange={(e) => setSnapB(e.target.value)}
-            className="h-8 min-w-[220px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-2.5 font-mono text-xs text-[#e8e8ee]"
+            className="h-11 min-w-[220px] flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-[20px] text-[#e8e8ee]"
             aria-label="Comparison target"
           >
             <option value="__current__">Current live scan</option>
@@ -124,7 +124,7 @@ export function SnapshotsView({
             type="button"
             onClick={runCompare}
             disabled={!snapA || loading}
-            className="h-8 rounded-md border border-[#d71921] bg-[#d71921]/14 px-4 text-xs font-medium text-white hover:bg-[#d71921]/25 disabled:opacity-40 whitespace-nowrap"
+            className="h-11 rounded-md border border-[#d71921] bg-[#d71921]/14 px-4 text-[20px] font-medium text-white hover:bg-[#d71921]/25 disabled:opacity-40 whitespace-nowrap"
           >
             {loading ? 'Comparing...' : 'Compare'}
           </button>
@@ -132,7 +132,7 @@ export function SnapshotsView({
 
         {diff && (
           <div className="mt-4 space-y-4 border-t border-[#26262e] pt-4">
-            <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-xs tabular-nums text-[#a0a0b0]">
+            <div className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-[20px] tabular-nums text-[#a0a0b0]">
               <span>
                 Scanned delta:{' '}
                 <strong className={diff.scanned_delta > 0 ? 'text-[#ff6b71]' : diff.scanned_delta < 0 ? 'text-[#22c55e]' : 'text-white'}>
@@ -151,11 +151,11 @@ export function SnapshotsView({
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
               <div>
-                <h3 className="mb-2 text-xs font-semibold text-[#c8c8d4]">Directory deltas</h3>
+                <h3 className="mb-2 text-[20px] font-semibold text-[#c8c8d4]">Directory deltas</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full font-mono text-xs tabular-nums">
+                  <table className="w-full font-mono text-[20px] tabular-nums">
                     <thead>
-                      <tr className="border-b border-[#26262e] text-left text-[11px] text-[#808090]">
+                      <tr className="border-b border-[#26262e] text-left text-[#808090]">
                         <th className="py-2 pr-2 font-medium">Path</th>
                         <th className="px-2 py-2 text-right font-medium">Before</th>
                         <th className="px-2 py-2 text-right font-medium">After</th>
@@ -169,11 +169,11 @@ export function SnapshotsView({
                         </tr>
                       ) : (
                         diff.dirs.map((r) => (
-                          <tr key={r.path} className="h-9">
-                            <td className="max-w-[260px] truncate py-1.5 pr-2 text-[#e8e8ee]" title={r.path}>{r.path}</td>
-                            <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.a, baseUnit)}</td>
-                            <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.b, baseUnit)}</td>
-                            <td className={`py-1.5 pl-2 text-right font-medium whitespace-nowrap ${r.delta > 0 ? 'text-[#ff6b71]' : 'text-[#22c55e]'}`}>
+                          <tr key={r.path}>
+                            <td className="max-w-[240px] truncate py-2.5 pr-2 text-[#e8e8ee]" title={r.path}>{r.path}</td>
+                            <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.a, baseUnit)}</td>
+                            <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.b, baseUnit)}</td>
+                            <td className={`py-2.5 pl-2 text-right font-medium whitespace-nowrap ${r.delta > 0 ? 'text-[#ff6b71]' : 'text-[#22c55e]'}`}>
                               {formatBytes(r.delta, baseUnit, true)}
                             </td>
                           </tr>
@@ -185,11 +185,11 @@ export function SnapshotsView({
               </div>
 
               <div>
-                <h3 className="mb-2 text-xs font-semibold text-[#c8c8d4]">Signal deltas</h3>
+                <h3 className="mb-2 text-[20px] font-semibold text-[#c8c8d4]">Signal deltas</h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full font-mono text-xs tabular-nums">
+                  <table className="w-full font-mono text-[20px] tabular-nums">
                     <thead>
-                      <tr className="border-b border-[#26262e] text-left text-[11px] text-[#808090]">
+                      <tr className="border-b border-[#26262e] text-left text-[#808090]">
                         <th className="py-2 pr-2 font-medium">Signal</th>
                         <th className="px-2 py-2 text-right font-medium">Before</th>
                         <th className="px-2 py-2 text-right font-medium">After</th>
@@ -203,13 +203,13 @@ export function SnapshotsView({
                         </tr>
                       ) : (
                         diff.signals.map((r) => (
-                          <tr key={r.path} className="h-9">
-                            <td className="max-w-[240px] truncate py-1.5 pr-2 text-[#e8e8ee]" title={r.path}>
+                          <tr key={r.path}>
+                            <td className="max-w-[220px] truncate py-2.5 pr-2 text-[#e8e8ee]" title={r.path}>
                               {r.label ?? r.path}
                             </td>
-                            <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.a, baseUnit)}</td>
-                            <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.b, baseUnit)}</td>
-                            <td className={`py-1.5 pl-2 text-right font-medium whitespace-nowrap ${r.delta > 0 ? 'text-[#ff6b71]' : r.delta < 0 ? 'text-[#22c55e]' : 'text-[#808090]'}`}>
+                            <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.a, baseUnit)}</td>
+                            <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">{formatBytes(r.b, baseUnit)}</td>
+                            <td className={`py-2.5 pl-2 text-right font-medium whitespace-nowrap ${r.delta > 0 ? 'text-[#ff6b71]' : r.delta < 0 ? 'text-[#22c55e]' : 'text-[#808090]'}`}>
                               {formatBytes(r.delta, baseUnit, true)}
                             </td>
                           </tr>
@@ -225,16 +225,16 @@ export function SnapshotsView({
       </div>
 
       <div className="rounded-lg border border-[#26262e] bg-[#111114] p-4">
-        <h3 className="mb-3 text-sm font-semibold text-white">Saved snapshot store</h3>
+        <h3 className="mb-3 text-[22px] font-semibold text-white">Saved snapshot store</h3>
         {snapshots.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#70707f]">
+          <div className="py-6 text-center text-[20px] text-[#70707f]">
             No snapshots saved yet. Click Save snapshot to record your baseline.
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full font-mono text-xs tabular-nums">
+            <table className="w-full font-mono text-[20px] tabular-nums">
               <thead>
-                <tr className="border-b border-[#26262e] text-left text-[11px] text-[#808090]">
+                <tr className="border-b border-[#26262e] text-left text-[#808090]">
                   <th className="py-2 pr-3 font-medium">Label</th>
                   <th className="px-2 py-2 font-medium">Root path</th>
                   <th className="px-2 py-2 text-right font-medium">Scanned</th>
@@ -244,26 +244,26 @@ export function SnapshotsView({
               </thead>
               <tbody className="divide-y divide-[#1c1c23]">
                 {snapshots.map((s) => (
-                  <tr key={s.id} className="h-9 hover:bg-[#17171d]">
-                    <td className="py-1.5 pr-3 text-white">{s.label}</td>
-                    <td className="max-w-[300px] truncate px-2 py-1.5 text-[#9393a2]" title={s.root_path}>
+                  <tr key={s.id} className="hover:bg-[#17171d]">
+                    <td className="py-2.5 pr-3 text-white">{s.label}</td>
+                    <td className="max-w-[300px] truncate px-2 py-2.5 text-[#9393a2]" title={s.root_path}>
                       {s.root_path}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-[#e8e8ee] whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right text-[#e8e8ee] whitespace-nowrap">
                       {formatBytes(s.bytes_scanned, baseUnit)}
                     </td>
-                    <td className="px-2 py-1.5 text-right text-[#808090] whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right text-[#808090] whitespace-nowrap">
                       {formatTime(s.generated_at)}
                     </td>
-                    <td className="py-1.5 pl-2 text-right whitespace-nowrap">
+                    <td className="py-2.5 pl-2 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => removeSnapshot(s.id)}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#26262e] bg-[#18181d] text-[#9393a2] hover:border-[#d71921] hover:text-white"
+                        className="inline-flex h-10 w-10 items-center justify-center rounded border border-[#26262e] bg-[#18181d] text-[#9393a2] hover:border-[#d71921] hover:text-white"
                         aria-label={`Delete snapshot ${s.label}`}
                         title="Deletes snapshot metadata only (never touches scanned files)"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-5 w-5" />
                       </button>
                     </td>
                   </tr>

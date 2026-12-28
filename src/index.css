@@ -22,6 +22,8 @@
     background-color: #09090b;
     color: #e8e8ee;
     font-family: var(--font-sans);
+    font-size: 20px;
+    line-height: 1.45;
     letter-spacing: 0.005em;
   }
 

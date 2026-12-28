@@ -9,7 +9,7 @@ interface ModalProps {
   maxWidthClass?: string;
 }
 
-export function Modal({ open, title, onClose, children, maxWidthClass = 'max-w-2xl' }: ModalProps) {
+export function Modal({ open, title, onClose, children, maxWidthClass = 'max-w-3xl' }: ModalProps) {
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
@@ -35,14 +35,14 @@ export function Modal({ open, title, onClose, children, maxWidthClass = 'max-w-2
         className={`w-full ${maxWidthClass} max-h-[85vh] overflow-y-auto rounded-lg border border-[#26262e] bg-[#111114] p-5`}
       >
         <div className="mb-4 flex items-center justify-between gap-4 border-b border-[#26262e] pb-3">
-          <h2 className="text-sm font-semibold text-[#e8e8ee]">{title}</h2>
+          <h2 className="text-[22px] font-semibold text-[#e8e8ee]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-[#26262e] bg-[#18181d] text-[#9393a2] transition-colors hover:border-[#d71921] hover:text-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#26262e] bg-[#18181d] text-[#9393a2] transition-colors hover:border-[#d71921] hover:text-white"
             aria-label="Close dialog"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
         {children}

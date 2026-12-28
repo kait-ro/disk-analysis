@@ -13,8 +13,8 @@ export function CapacityStrip({ data, baseUnit, onShowUnreadable }: CapacityStri
   const rsvPct = rm && rm.total > 0 ? Math.min(100 - usedPct, (rm.reserved / rm.total) * 100) : 0;
 
   return (
-    <section className="rounded-lg border border-[#26262e] bg-[#111114] px-4 py-3">
-      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-xs">
+    <section className="rounded-lg border border-[#26262e] bg-[#111114] px-4 py-3.5">
+      <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-[20px]">
         <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono tabular-nums">
           {rm ? (
             <>
@@ -103,7 +103,7 @@ export function CapacityStrip({ data, baseUnit, onShowUnreadable }: CapacityStri
         </div>
       </div>
 
-      <div className="flex h-2 w-full overflow-hidden rounded-sm bg-[#1b1b22]">
+      <div className="flex h-2.5 w-full overflow-hidden rounded-sm bg-[#1b1b22]">
         <div
           className="h-full bg-[#d71921] transition-opacity duration-200"
           style={{ width: `${usedPct.toFixed(2)}%` }}

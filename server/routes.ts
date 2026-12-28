@@ -38,11 +38,40 @@ function parseOriginMatch(req: Request): boolean {
   if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    const forwardedHost = req.header('x-forwarded-host')?.split(',')[0]?.trim();
-    const hostHeader = (forwardedHost || req.header('host') || '').toLowerCase();
     const originHost = parsed.host.toLowerCase();
-    if (!hostHeader) return true;
-    return originHost === hostHeader || parsed.hostname.toLowerCase() === hostHeader.split(':')[0];
+    const originHostname = parsed.hostname.toLowerCase();
+
+    const candidates = new Set<string>();
+    const addHost = (raw?: string) => {
+      const value = raw?.split(',')[0]?.trim().toLowerCase();
+      if (!value) return;
+      candidates.add(value);
+      candidates.add(value.split(':')[0]);
+    };
+
+    addHost(req.header('x-forwarded-host'));
+    addHost(req.header('host'));
+
+    const appUrl = process.env.APP_URL?.trim();
+    if (appUrl) {
+      try {
+        addHost(new URL(appUrl).host);
+      } catch {
+        // ignore malformed APP_URL
+      }
+    }
+
+    if (candidates.size === 0) return true;
+    if (candidates.has(originHost) || candidates.has(originHostname)) return true;
+
+    // Behind reverse proxies that rewrite Host to loopback without forwarding X-Forwarded-Host,
+    // allow browser same-origin fetches explicitly tagged by Fetch Metadata.
+    const secFetchSite = req.header('sec-fetch-site')?.toLowerCase();
+    const hostHeader = (req.header('host') || '').toLowerCase().split(':')[0];
+    const isLoopbackTarget = hostHeader === '127.0.0.1' || hostHeader === 'localhost' || hostHeader === '::1';
+    if (secFetchSite === 'same-origin' && isLoopbackTarget) return true;
+
+    return false;
   } catch {
     return false;
   }

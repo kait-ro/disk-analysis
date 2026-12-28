@@ -10,6 +10,7 @@ import type { FileEntry, ScanPayload, ScanProgress, TreeNode, ViewId } from './s
 import { CapacityStrip } from './components/CapacityStrip';
 import { CommandPalette } from './components/CommandPalette';
 import { DetailDrawer, type InspectableItem } from './components/DetailDrawer';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HygieneView } from './components/HygieneView';
 import { InspectorView } from './components/InspectorView';
 import { Modal } from './components/Modal';
@@ -30,8 +31,8 @@ const VIEW_LABELS: Record<ViewId, string> = {
   inspector: 'Inspector',
   growth: 'Recent Growth',
   signals: 'Storage Signals',
-  hygiene: 'Duplicates & Hygiene',
-  snapshots: 'Snapshots & Diff',
+  hygiene: 'Duplicates',
+  snapshots: 'Snapshots',
   privacy: 'Privacy & Config',
 };
 
@@ -79,6 +80,7 @@ export default function App() {
   });
 
   const [data, setData] = useState<ScanPayload | null>(null);
+  const [rawRootPath, setRawRootPath] = useState('');
   const [nodeStack, setNodeStack] = useState<TreeNode[]>([]);
   const [targetInput, setTargetInput] = useState('');
   const [crossFs, setCrossFs] = useState(false);
@@ -97,11 +99,21 @@ export default function App() {
 
   const toastTimer = useRef<number | null>(null);
   const lastLoadedScanId = useRef<number>(-1);
+  const isRunningRef = useRef<boolean>(true);
+  const redactRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    isRunningRef.current = progress.running;
+  }, [progress.running]);
+
+  useEffect(() => {
+    redactRef.current = redactActive;
+  }, [redactActive]);
 
   const showToast = useCallback((message: string) => {
     setToastMsg(message);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2000);
+    toastTimer.current = window.setTimeout(() => setToastMsg(null), 2400);
   }, []);
 
   const copyText = useCallback(
@@ -123,9 +135,12 @@ export default function App() {
       try {
         const payload = await api.getData(redactFlag);
         setData(payload);
-        setTargetInput(payload.root_path);
         setCrossFs(payload.cross_fs);
         setAuthRequired(false);
+        if (!redactFlag) {
+          setRawRootPath(payload.root_path);
+          setTargetInput(payload.root_path);
+        }
         if (preservePath) {
           const chain = findNodePathChain(payload.tree, preservePath);
           setNodeStack(chain ?? [payload.tree]);
@@ -136,10 +151,12 @@ export default function App() {
         const msg = err instanceof Error ? err.message : 'Unable to load scan data';
         if (msg.toLowerCase().includes('unauthorized')) {
           setAuthRequired(true);
+        } else {
+          showToast(msg);
         }
       }
     },
-    []
+    [showToast]
   );
 
   // Load runtime defaults once
@@ -149,6 +166,10 @@ export default function App() {
       .then((cfg) => {
         setAllowOpen(cfg.allow_open);
         setCrossFs(cfg.cross_fs);
+        if (cfg.default_path) {
+          setRawRootPath(cfg.default_path);
+          setTargetInput(cfg.default_path);
+        }
         if (cfg.redact_default) setRedactActive(true);
       })
       .catch((err) => {
@@ -157,20 +178,23 @@ export default function App() {
       });
   }, []);
 
-  // Poll scan progress
+  // Single steady polling loop (never tears down on every progress update)
   useEffect(() => {
     let cancelled = false;
     let timer: number | null = null;
 
     const tick = async () => {
       try {
-        const st = await api.getStatus(redactActive);
+        const st = await api.getStatus(redactRef.current);
         if (cancelled) return;
         setProgress(st);
         setAuthRequired(false);
+        if (!redactRef.current && st.root_path) {
+          setRawRootPath((prev) => prev || st.root_path);
+        }
         if (st.done && st.scan_id !== lastLoadedScanId.current) {
           lastLoadedScanId.current = st.scan_id;
-          await loadScanData(redactActive);
+          await loadScanData(redactRef.current);
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : '';
@@ -180,7 +204,7 @@ export default function App() {
         }
       }
       if (!cancelled) {
-        timer = window.setTimeout(tick, progress.running ? 320 : 2000);
+        timer = window.setTimeout(tick, isRunningRef.current ? 320 : 2000);
       }
     };
 
@@ -189,24 +213,25 @@ export default function App() {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [loadScanData, progress.running, redactActive]);
+  }, [loadScanData]);
 
   // Reload masked/unmasked payload cleanly whenever redaction mode changes
   useEffect(() => {
-    if (data && lastLoadedScanId.current > 0) {
-      const curPath = nodeStack[nodeStack.length - 1]?.path;
-      void loadScanData(redactActive, curPath);
+    if (lastLoadedScanId.current > 0) {
+      void loadScanData(redactActive);
       setInspectedItem(null);
     }
-  }, [redactActive]);
+  }, [redactActive, loadScanData]);
 
   const startScan = useCallback(
     async (rawPath: string, includeCrossFs = crossFs) => {
-      const pathToScan = rawPath.trim() || data?.root_path || '/';
+      const pathToScan = rawPath.trim() || rawRootPath || data?.root_path || '/';
       try {
         setInspectedItem(null);
         await api.rescan({ path: pathToScan, cross_fs: includeCrossFs });
         lastLoadedScanId.current = -1;
+        setRawRootPath(pathToScan);
+        setTargetInput(pathToScan);
         setProgress((prev) => ({
           ...prev,
           running: true,
@@ -220,7 +245,7 @@ export default function App() {
         showToast(err instanceof Error ? err.message : 'Scan failed to start');
       }
     },
-    [crossFs, data?.root_path, showToast]
+    [crossFs, rawRootPath, data?.root_path, showToast]
   );
 
   const handleCancelScan = useCallback(async () => {
@@ -355,24 +380,23 @@ export default function App() {
           setNodeStack((prev) => prev.slice(0, -1));
         }
       } else if (e.key === 'r' && !e.metaKey && !e.ctrlKey) {
-        if (data?.root_path) void startScan(data.root_path);
+        if (rawRootPath) void startScan(rawRootPath);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeView, nodeStack.length, data?.root_path, startScan]);
+  }, [activeView, nodeStack.length, rawRootPath, startScan]);
 
   const currentNode = nodeStack[nodeStack.length - 1] ?? data?.tree ?? null;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#09090b] text-[#e8e8ee]">
+    <div className="flex h-screen overflow-hidden bg-[#09090b] text-[20px] text-[#e8e8ee]">
       <Sidebar
         activeView={activeView}
         onSelectView={setActiveView}
         mounts={data?.mounts ?? []}
-        currentRoot={data?.root_path ?? ''}
+        currentRoot={rawRootPath || data?.root_path || ''}
         onSelectMount={(mnt) => {
-          setTargetInput(mnt);
           void startScan(mnt);
         }}
         baseUnit={baseUnit}
@@ -388,213 +412,211 @@ export default function App() {
           scanning={progress.running}
           onOpenMenu={() => setMobileNavOpen(true)}
           onOpenCommandPalette={() => setPaletteOpen(true)}
-          onRescan={() => void startScan(targetInput || data?.root_path || '/')}
+          onRescan={() => void startScan(targetInput || rawRootPath || '/')}
         />
 
         <main className="flex-1 overflow-y-auto px-4 py-4 lg:px-6">
-          <div className="mx-auto max-w-[1440px] space-y-4">
-            {authRequired ? (
-              <div className="mx-auto mt-16 max-w-md rounded-lg border border-[#26262e] bg-[#111114] p-6">
-                <h2 className="text-sm font-semibold text-white">Access token required</h2>
-                <p className="mt-1 text-xs text-[#808090]">
-                  Enter the server access token configured in DISK_XRAY_AUTH_TOKEN. Kept in memory only.
-                </p>
-                <div className="mt-4 flex gap-2">
-                  <input
-                    type="password"
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value)}
-                    placeholder="Bearer token"
-                    className="h-9 flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-xs text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthToken(tokenInput);
-                      setAuthRequired(false);
-                      void loadScanData(redactActive);
-                    }}
-                    className="h-9 rounded-md bg-[#d71921] px-4 text-xs font-semibold text-white hover:bg-[#b8151c]"
-                  >
-                    Connect
-                  </button>
-                </div>
-              </div>
-            ) : progress.running || !data ? (
-              <ProgressView
-                progress={progress}
-                baseUnit={baseUnit}
-                onCancel={() => void handleCancelScan()}
-                onRetry={() => void startScan(targetInput || progress.root_path || '/')}
-              />
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <form
-                    className="flex min-w-[260px] flex-1 items-center gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void startScan(targetInput);
-                    }}
-                  >
+          <div className="mx-auto max-w-[1600px] space-y-4">
+            <ErrorBoundary>
+              {authRequired ? (
+                <div className="mx-auto mt-16 max-w-lg rounded-lg border border-[#26262e] bg-[#111114] p-6">
+                  <h2 className="text-[22px] font-semibold text-white">Access token required</h2>
+                  <p className="mt-1 text-[20px] text-[#808090]">
+                    Enter the server access token configured in DISK_XRAY_AUTH_TOKEN. Kept in memory only.
+                  </p>
+                  <div className="mt-4 flex gap-2">
                     <input
-                      type="text"
-                      value={targetInput}
-                      onChange={(e) => setTargetInput(e.target.value)}
-                      placeholder="/path/to/inspect"
-                      aria-label="Scan target path"
-                      className="h-8 min-w-[180px] flex-1 rounded-md border border-[#26262e] bg-[#111114] px-3 font-mono text-xs text-white placeholder-[#60606e]"
+                      type="password"
+                      value={tokenInput}
+                      onChange={(e) => setTokenInput(e.target.value)}
+                      placeholder="Bearer token"
+                      className="h-11 flex-1 rounded-md border border-[#26262e] bg-[#18181d] px-3 font-mono text-[20px] text-white"
                     />
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[#9393a2] whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={crossFs}
-                        onChange={(e) => setCrossFs(e.target.checked)}
-                        className="accent-[#d71921]"
-                      />
-                      <span>Cross-fs</span>
-                    </label>
-                    <button
-                      type="submit"
-                      className="h-8 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
-                    >
-                      Scan
-                    </button>
-                  </form>
-
-                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setBaseUnit((u) => (u === 1024 ? 1000 : 1024))}
-                      className="h-8 rounded-md border border-[#26262e] bg-[#18181d] px-2.5 font-mono text-xs text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
-                      title="Toggle binary GiB (1024) vs decimal GB (1000)"
+                      onClick={() => {
+                        setAuthToken(tokenInput);
+                        setAuthRequired(false);
+                        void loadScanData(redactActive);
+                      }}
+                      className="h-11 rounded-md bg-[#d71921] px-4 text-[20px] font-semibold text-white hover:bg-[#b8151c]"
                     >
-                      {baseUnit === 1024 ? 'GiB' : 'GB'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRedactActive((v) => !v)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs transition-colors whitespace-nowrap ${
-                        redactActive
-                          ? 'border-[#d71921] bg-[#d71921]/14 text-white'
-                          : 'border-[#26262e] bg-[#18181d] text-[#9393a2] hover:text-white'
-                      }`}
-                    >
-                      <Shield className="h-3.5 w-3.5" />
-                      <span>{redactActive ? 'Redacted' : 'Redact'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSaveModalOpen(true)}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
-                    >
-                      <Camera className="h-3.5 w-3.5" />
-                      <span>Snapshot</span>
+                      Connect
                     </button>
                   </div>
                 </div>
-
-                <CapacityStrip
-                  data={data}
+              ) : progress.running || !data ? (
+                <ProgressView
+                  progress={progress}
                   baseUnit={baseUnit}
-                  onShowUnreadable={() => setUnreadableOpen(true)}
+                  onCancel={() => void handleCancelScan()}
+                  onRetry={() => void startScan(targetInput || rawRootPath || progress.root_path || '/')}
                 />
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <form
+                      className="flex min-w-[260px] flex-1 flex-wrap items-center gap-2.5 sm:flex-nowrap"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void startScan(targetInput);
+                      }}
+                    >
+                      <input
+                        type="text"
+                        value={targetInput}
+                        onChange={(e) => setTargetInput(e.target.value)}
+                        placeholder="/path/to/inspect"
+                        aria-label="Scan target path"
+                        className="h-11 min-w-[180px] flex-1 rounded-md border border-[#26262e] bg-[#111114] px-3 font-mono text-[20px] text-white placeholder-[#60606e]"
+                      />
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-[20px] text-[#9393a2] whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={crossFs}
+                          onChange={(e) => setCrossFs(e.target.checked)}
+                          className="h-4 w-4 accent-[#d71921]"
+                        />
+                        <span>Cross-fs</span>
+                      </label>
+                      <button
+                        type="submit"
+                        className="h-11 rounded-md border border-[#26262e] bg-[#18181d] px-4 text-[20px] text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
+                      >
+                        Scan
+                      </button>
+                    </form>
 
-                {activeView === 'overview' && (
-                  <OverviewView
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setBaseUnit((u) => (u === 1024 ? 1000 : 1024))}
+                        className="h-11 rounded-md border border-[#26262e] bg-[#18181d] px-3.5 font-mono text-[20px] text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
+                        title="Toggle binary GiB (1024) vs decimal GB (1000)"
+                      >
+                        {baseUnit === 1024 ? 'GiB' : 'GB'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRedactActive((v) => !v)}
+                        className={`inline-flex h-11 items-center gap-2 rounded-md border px-3.5 text-[20px] transition-colors whitespace-nowrap ${
+                          redactActive
+                            ? 'border-[#d71921] bg-[#d71921]/14 text-white'
+                            : 'border-[#26262e] bg-[#18181d] text-[#9393a2] hover:text-white'
+                        }`}
+                      >
+                        <Shield className="h-4 w-4" />
+                        <span>{redactActive ? 'Redacted' : 'Redact'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSaveModalOpen(true)}
+                        className="inline-flex h-11 items-center gap-2 rounded-md border border-[#26262e] bg-[#18181d] px-4 text-[20px] text-[#e8e8ee] hover:border-[#d71921] whitespace-nowrap"
+                      >
+                        <Camera className="h-4 w-4" />
+                        <span>Snapshot</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <CapacityStrip
                     data={data}
                     baseUnit={baseUnit}
-                    onNavigate={setActiveView}
-                    onScanMount={(m) => {
-                      setTargetInput(m);
-                      void startScan(m);
-                    }}
-                    onInspectFile={(f: FileEntry) => setInspectedItem(f)}
-                    onDrillPath={(p) => void drillByPath(p)}
+                    onShowUnreadable={() => setUnreadableOpen(true)}
                   />
-                )}
 
-                {activeView === 'map' && currentNode && (
-                  <TreemapView
-                    currentNode={currentNode}
-                    stack={nodeStack}
-                    baseUnit={baseUnit}
-                    allowOpen={allowOpen}
-                    redactActive={redactActive}
-                    onJumpToStackIndex={(idx) => setNodeStack((prev) => prev.slice(0, idx + 1))}
-                    onGoUp={() => setNodeStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
-                    onDrillDir={(n) => void drillIntoNode(n)}
-                    onExpandBucket={(p) => void expandBucket(p)}
-                    onInspectNode={(n) => setInspectedItem(n)}
-                    onCopy={copyText}
-                    onOpenExternal={(p) => void handleOpenExternal(p)}
-                  />
-                )}
+                  {activeView === 'overview' && (
+                    <OverviewView
+                      data={data}
+                      baseUnit={baseUnit}
+                      onNavigate={setActiveView}
+                      onScanMount={(m) => void startScan(m)}
+                      onInspectFile={(f: FileEntry) => setInspectedItem(f)}
+                      onDrillPath={(p) => void drillByPath(p)}
+                    />
+                  )}
 
-                {activeView === 'inspector' && (
-                  <InspectorView
-                    data={data}
-                    baseUnit={baseUnit}
-                    redactActive={redactActive}
-                    onInspectFile={(f) => setInspectedItem(f)}
-                    onCopy={copyText}
-                    onError={showToast}
-                  />
-                )}
+                  {activeView === 'map' && currentNode && (
+                    <TreemapView
+                      currentNode={currentNode}
+                      stack={nodeStack}
+                      baseUnit={baseUnit}
+                      allowOpen={allowOpen}
+                      redactActive={redactActive}
+                      onJumpToStackIndex={(idx) => setNodeStack((prev) => prev.slice(0, idx + 1))}
+                      onGoUp={() => setNodeStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : prev))}
+                      onDrillDir={(n) => void drillIntoNode(n)}
+                      onExpandBucket={(p) => void expandBucket(p)}
+                      onInspectNode={(n) => setInspectedItem(n)}
+                      onCopy={copyText}
+                      onOpenExternal={(p) => void handleOpenExternal(p)}
+                    />
+                  )}
 
-                {activeView === 'growth' && (
-                  <RecentGrowthView
-                    data={data}
-                    baseUnit={baseUnit}
-                    onDrillPath={(p) => void drillByPath(p)}
-                    onInspectFile={(f) => setInspectedItem(f)}
-                    onCopy={copyText}
-                  />
-                )}
+                  {activeView === 'inspector' && (
+                    <InspectorView
+                      data={data}
+                      rawRootPath={rawRootPath}
+                      baseUnit={baseUnit}
+                      redactActive={redactActive}
+                      onInspectFile={(f) => setInspectedItem(f)}
+                      onCopy={copyText}
+                      onError={showToast}
+                    />
+                  )}
 
-                {activeView === 'signals' && (
-                  <SignalsView
-                    data={data}
-                    baseUnit={baseUnit}
-                    onScanPath={(p) => {
-                      setTargetInput(p);
-                      void startScan(p);
-                    }}
-                    onCopy={copyText}
-                  />
-                )}
+                  {activeView === 'growth' && (
+                    <RecentGrowthView
+                      data={data}
+                      baseUnit={baseUnit}
+                      onDrillPath={(p) => void drillByPath(p)}
+                      onInspectFile={(f) => setInspectedItem(f)}
+                      onCopy={copyText}
+                    />
+                  )}
 
-                {activeView === 'hygiene' && (
-                  <HygieneView
-                    data={data}
-                    baseUnit={baseUnit}
-                    redactActive={redactActive}
-                    onCopy={copyText}
-                    onError={showToast}
-                  />
-                )}
+                  {activeView === 'signals' && (
+                    <SignalsView
+                      data={data}
+                      baseUnit={baseUnit}
+                      onScanPath={(p) => void startScan(p)}
+                      onCopy={copyText}
+                    />
+                  )}
 
-                {activeView === 'snapshots' && (
-                  <SnapshotsView
-                    baseUnit={baseUnit}
-                    redactActive={redactActive}
-                    refreshSignal={snapshotRefresh}
-                    onOpenSaveModal={() => setSaveModalOpen(true)}
-                    onToast={showToast}
-                    onError={showToast}
-                  />
-                )}
+                  {activeView === 'hygiene' && (
+                    <HygieneView
+                      data={data}
+                      rawRootPath={rawRootPath}
+                      baseUnit={baseUnit}
+                      redactActive={redactActive}
+                      onCopy={copyText}
+                      onError={showToast}
+                    />
+                  )}
 
-                {activeView === 'privacy' && (
-                  <PrivacyView
-                    redactActive={redactActive}
-                    onToggleRedact={() => setRedactActive((v) => !v)}
-                    onToast={showToast}
-                    onError={showToast}
-                  />
-                )}
-              </>
-            )}
+                  {activeView === 'snapshots' && (
+                    <SnapshotsView
+                      baseUnit={baseUnit}
+                      redactActive={redactActive}
+                      refreshSignal={snapshotRefresh}
+                      onOpenSaveModal={() => setSaveModalOpen(true)}
+                      onToast={showToast}
+                      onError={showToast}
+                    />
+                  )}
+
+                  {activeView === 'privacy' && (
+                    <PrivacyView
+                      redactActive={redactActive}
+                      onToggleRedact={() => setRedactActive((v) => !v)}
+                      onToast={showToast}
+                      onError={showToast}
+                    />
+                  )}
+                </>
+              )}
+            </ErrorBoundary>
           </div>
         </main>
       </div>
@@ -620,10 +642,7 @@ export default function App() {
         signals={data?.signals ?? []}
         baseUnit={baseUnit}
         onNavigate={setActiveView}
-        onScanPath={(p) => {
-          setTargetInput(p);
-          void startScan(p);
-        }}
+        onScanPath={(p) => void startScan(p)}
         onToggleRedact={() => setRedactActive((v) => !v)}
         onToggleUnit={() => setBaseUnit((u) => (u === 1024 ? 1000 : 1024))}
         onOpenSaveSnapshot={() => setSaveModalOpen(true)}
@@ -633,7 +652,7 @@ export default function App() {
         open={saveModalOpen}
         title="Save metadata snapshot"
         onClose={() => setSaveModalOpen(false)}
-        maxWidthClass="max-w-md"
+        maxWidthClass="max-w-xl"
       >
         <form
           onSubmit={(e) => {
@@ -642,27 +661,27 @@ export default function App() {
           }}
           className="space-y-4"
         >
-          <p className="text-xs text-[#9393a2]">
-            Stores directory and signal byte totals inside your isolated snapshot directory so you can track exact future changes.
+          <p className="text-[20px] text-[#9393a2]">
+            Stores directory and signal byte totals inside your isolated snapshot directory so you can track future changes.
           </p>
           <input
             type="text"
             value={snapshotLabel}
             onChange={(e) => setSnapshotLabel(e.target.value)}
             placeholder="Optional label (e.g. before package upgrade)"
-            className="h-9 w-full rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-white placeholder-[#6d6d7b]"
+            className="h-11 w-full rounded-md border border-[#26262e] bg-[#18181d] px-3 text-[20px] text-white placeholder-[#6d6d7b]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setSaveModalOpen(false)}
-              className="h-8 rounded-md border border-[#26262e] bg-[#18181d] px-3 text-xs text-[#c8c8d4]"
+              className="h-11 rounded-md border border-[#26262e] bg-[#18181d] px-4 text-[20px] text-[#c8c8d4]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="h-8 rounded-md bg-[#d71921] px-4 text-xs font-semibold text-white hover:bg-[#b8151c]"
+              className="h-11 rounded-md bg-[#d71921] px-4 text-[20px] font-semibold text-white hover:bg-[#b8151c]"
             >
               Save snapshot
             </button>
@@ -675,17 +694,17 @@ export default function App() {
         title={`Unreadable entries (${data?.unreadable_count ?? 0})`}
         onClose={() => setUnreadableOpen(false)}
       >
-        <p className="text-xs text-[#9393a2]">
+        <p className="text-[20px] text-[#9393a2]">
           {data?.is_root_user
             ? 'Some kernel or special filesystem entries refused read access.'
-            : 'Some directories require elevated permissions to inspect (for example /var/lib/docker or system snapshots). Run the Python package with sudo on Linux to inspect them read-only:'}
+            : 'Some directories require elevated permissions to inspect. Run the Python package with sudo on Linux to inspect them read-only:'}
         </p>
         {!data?.is_root_user && (
-          <pre className="mt-2 rounded-md border border-[#26262e] bg-[#0b0b0e] p-3 font-mono text-[11px] text-[#e8e8ee]">
+          <pre className="mt-3 overflow-x-auto rounded-md border border-[#26262e] bg-[#0b0b0e] p-3 font-mono text-[20px] text-[#e8e8ee]">
             sudo python3 -m disk_xray --root
           </pre>
         )}
-        <pre className="mt-3 max-h-72 overflow-auto rounded-md border border-[#26262e] bg-[#0b0b0e] p-3 font-mono text-[11px] text-[#a0a0b0]">
+        <pre className="mt-3 max-h-72 overflow-auto rounded-md border border-[#26262e] bg-[#0b0b0e] p-3 font-mono text-[20px] text-[#a0a0b0]">
           {(data?.unreadable_samples ?? []).join('\n') || 'No samples recorded.'}
         </pre>
       </Modal>
