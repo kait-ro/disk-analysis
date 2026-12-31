@@ -16,15 +16,6 @@ Zero AI API calls. Zero external telemetry. Zero personal paths hardcoded in sou
 - **Snapshots & Delta Diffing**: Save immutable metadata snapshots inside `~/.local/share/disk-xray/snapshots` and compare exact directory/signal byte changes over time.
 - **Privacy Redaction Mode**: Deterministically mask usernames, hostnames, sensitive subtrees (`.ssh`, `.gnupg`, `.aws`, `.kube`, `.password-store`, keyrings), and credential filenames (`.env`, `*.pem`, `*.key`, `id_ed25519`) in both the UI and exported reports.
 
-## Architecture
-
-| Layer | Purpose | Runtime Dependencies |
-| :--- | :--- | :--- |
-| **React + Tailwind Dashboard** (`src/`) | Dark monochrome & crimson telemetry UI (8 focused views, slide-out forensic drawer, `Ctrl+K` command palette) | React, Vite, Tailwind, Lucide icons |
-| **Express Live Backend** (`server.ts`, `server/`) | Serves the dashboard and live read-only API; can also proxy to a standalone Python daemon via `DISK_XRAY_BACKEND_URL` | Express, dotenv |
-| **Modular Python 3 Package** (`python/disk_xray/`) | Standalone Linux CLI & threaded HTTP API implementing the exact same contract, safe under `sudo` | **Python 3 stdlib only (zero pip installs)** |
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API.md](docs/API.md) for full details.
 
 ## Quick Start
 
@@ -61,6 +52,16 @@ PYTHONPATH=python python3 -m disk_xray --init-config
 ### Connecting Express UI to a `sudo` Python Backend
 
 Set `DISK_XRAY_BACKEND_URL=http://127.0.0.1:8787` in `.env` while running `sudo python3 -m disk_xray --root` in another terminal.
+
+## Architecture
+
+| Layer | Purpose | Runtime Dependencies |
+| :--- | :--- | :--- |
+| **React + Tailwind Dashboard** (`src/`) | Dark monochrome & crimson telemetry UI (8 focused views, slide-out forensic drawer, `Ctrl+K` command palette) | React, Vite, Tailwind, Lucide icons |
+| **Express Live Backend** (`server.ts`, `server/`) | Serves the dashboard and live read-only API; can also proxy to a standalone Python daemon via `DISK_XRAY_BACKEND_URL` | Express, dotenv |
+| **Modular Python 3 Package** (`python/disk_xray/`) | Standalone Linux CLI & threaded HTTP API implementing the exact same contract, safe under `sudo` | **Python 3 stdlib only (zero pip installs)** |
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/API.md](docs/API.md) for full details.
 
 ## Environment Variables
 
